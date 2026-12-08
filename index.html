@@ -49,6 +49,12 @@ main{max-width:960px;margin:auto;padding:18px}
 .sd{position:absolute;right:8px;bottom:8px;width:24%;height:auto;pointer-events:none}
 .th .sd{width:32%}
 .sdp{height:56px;width:auto}
+.stage .sd{pointer-events:auto;cursor:zoom-in}
+.vs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.chip.on{background:var(--ac);color:#fff}
+button.chip{border:1px solid var(--ln);cursor:pointer}
+.lb2{position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;z-index:9;cursor:zoom-out;padding:20px}
+.lb2 img{width:min(90vw,640px);max-height:85vh;object-fit:contain}
 .lb{color:var(--mu);font-size:13px;margin:12px 0 2px}
 input.f,textarea.f{width:100%;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--cd)}
 textarea.f{min-height:110px;resize:vertical}
@@ -60,12 +66,15 @@ h2{margin:0 0 4px;font-size:24px}
 </style></head><body>
 <div id="app"></div><div id="ts"></div>
 <script>
-const K='trpg-chars-v1';let S;const ED=location.hash==='#edit';addEventListener('hashchange',()=>location.reload());
-const V={r:0,c:null,x:0,e:false,ar:false,dl:false};
+const K='trpg-chars-v1';let S;const ED=location.hash==='#edit';addEventListener('hashchange',()=>location.reload());addEventListener('keydown',e=>{if(e.key==='Escape'&&V.big){V.big=false;R()}});
+const V={r:0,c:null,x:0,v:0,e:false,ar:false,dl:false};
 const sample={rules:[{id:'r1',name:'시노비가미',extra:['유파'],chars:[{id:'c1',name:'샘플 닌자',age:'17',gender:'미정',quote:'임무는 반드시 완수한다.',x:{'유파':'샘플 유파'},scenario:'샘플 시나리오',memo:'‘편집’을 눌러 정보를 고치고, 표정 이미지를 올려보세요.',exprs:[{l:'기본',img:''},{l:'웃음',img:''},{l:'화남',img:''},{l:'울음',img:''}]}]}]};
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 const okS=s=>s&&s.rules&&s.rules.length,had=okS(S);
-function mig(){S.rules.forEach(r=>{if(!r.extra)r.extra=r.name==='시노비가미'?['유파']:[];r.chars.forEach(c=>{c.age=c.age??'';c.gender=c.gender||'';c.quote=c.quote||'';c.x=c.x||{}})})}
+function bind(c){const g=()=>c.vers[V.v]||c.vers[0];[['exprs','exprs'],['sd','sd'],['scenario','sc']].forEach(([a,b])=>Object.defineProperty(c,a,{configurable:true,enumerable:false,get:()=>g()[b],set:v=>{g()[b]=v}}))}
+const scs=c=>c.vers.map(v=>v.sc?`<span class="chip">${esc(v.sc)}</span>`:'').join('')||'<span style="color:var(--mu)">시나리오 미입력</span>';
+function fix(c){if(!c.vers){const n=String(c.scenario||'').split(/[,，、]/).map(s=>s.trim()).filter(Boolean);c.vers=(n.length?n:['']).map((sc,i)=>({sc,sd:i?'':(c.sd||''),exprs:i?[{l:'기본',img:''}]:(c.exprs||[{l:'기본',img:''}])}));delete c.scenario;delete c.exprs;delete c.sd}c.vers.forEach(v=>{v.exprs=v.exprs&&v.exprs.length?v.exprs:[{l:'기본',img:''}];v.sd=v.sd||'';v.sc=v.sc||''});bind(c)}
+function mig(){S.rules.forEach(r=>{if(!r.extra)r.extra=r.name==='시노비가미'?['유파']:[];r.chars.forEach(c=>{c.age=c.age??'';c.gender=c.gender||'';c.quote=c.quote||'';c.x=c.x||{};fix(c)})})}
 if(!had)S=JSON.parse(JSON.stringify(sample));mig();
 const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -79,33 +88,38 @@ function R(){
 let h=`<header><h1>TRPG 캐릭터 도감</h1><nav>`+S.rules.map((x,i)=>`<button class="tab ${i===V.r?'on':''}" data-a="tab" data-i="${i}">${esc(x.name)}</button>`).join('')+
 (!ED?'':V.ar?`<input class="f" id="nr" placeholder="룰 이름" style="width:120px;padding:4px 8px"><input class="f" id="ne" placeholder="룰 전용 항목 (쉼표로, 예: 유파)" style="width:210px;padding:4px 8px"><button data-a="okr">추가</button>`:`<button class="tab g" data-a="ar">＋ 룰 추가</button>`)+`</nav></header><main>`;
 const c=V.c&&cur();
-if(!c){V.c=null;h+=`<div class="bar"><span style="color:var(--mu)">${esc(rule().name)} · 캐릭터 ${rule().chars.length}명</span>${ED?`<span><button class="dng" data-a="delr">${V.dr?`정말 삭제? (캐릭터 ${rule().chars.length}명 함께 삭제)`:'룰 삭제'}</button> <button data-a="exp">내보내기</button> <label class="bt">가져오기<input type="file" accept=".json" data-f="imp" hidden></label> <button class="pri" data-a="new">＋ 새 캐릭터</button></span>`:''}</div>`;
-h+=rule().chars.length?`<div class="grid">`+rule().chars.map(k=>`<button class="card" data-a="open" data-id="${k.id}"><div class="th">${pic(k.exprs[0],k.name)}${k.sd?`<img class="sd" src="${k.sd}" alt="SD">`:''}</div><div class="in"><b>${esc(k.name)||'이름 없음'} <small style="color:var(--mu);font-weight:400">${[ag(k.age),esc(k.gender)].filter(Boolean).join(' · ')}</small></b>${chips(k.scenario)}</div></button>`).join('')+`</div>`:`<div class="emp">아직 캐릭터가 없어요.${ED?'<br>‘새 캐릭터’로 시작해보세요.':''}</div>`}
+if(!c){V.c=null;V.v=0;h+=`<div class="bar"><span style="color:var(--mu)">${esc(rule().name)} · 캐릭터 ${rule().chars.length}명</span>${ED?`<span><button class="dng" data-a="delr">${V.dr?`정말 삭제? (캐릭터 ${rule().chars.length}명 함께 삭제)`:'룰 삭제'}</button> <button data-a="exp">내보내기</button> <label class="bt">가져오기<input type="file" accept=".json" data-f="imp" hidden></label> <button class="pri" data-a="new">＋ 새 캐릭터</button></span>`:''}</div>`;
+h+=rule().chars.length?`<div class="grid">`+rule().chars.map(k=>`<button class="card" data-a="open" data-id="${k.id}"><div class="th">${pic(k.exprs[0],k.name)}${k.sd?`<img class="sd" src="${k.sd}" alt="SD">`:''}</div><div class="in"><b>${esc(k.name)||'이름 없음'} <small style="color:var(--mu);font-weight:400">${[ag(k.age),esc(k.gender)].filter(Boolean).join(' · ')}</small></b>${scs(k)}</div></button>`).join('')+`</div>`:`<div class="emp">아직 캐릭터가 없어요.${ED?'<br>‘새 캐릭터’로 시작해보세요.':''}</div>`}
 else{const x=c.exprs[V.x]||c.exprs[0];
-h+=`<div class="bar"><button data-a="back">← 목록</button>${ED?`<span><button data-a="edit" class="${V.e?'pri':''}">${V.e?'완료':'편집'}</button> ${V.e?`<button class="dng" data-a="del">${V.dl?'정말 삭제?':'삭제'}</button>`:''}</span>`:''}</div><div class="det"><div><div class="stage">${pic(x,x?x.l:c.name)}${c.sd?`<img class="sd" src="${c.sd}" alt="SD">`:''}</div><div class="ex">`;
+h+=`<div class="bar"><button data-a="back">← 목록</button>${ED?`<span><button data-a="edit" class="${V.e?'pri':''}">${V.e?'완료':'편집'}</button> ${V.e?`<button class="dng" data-a="del">${V.dl?'정말 삭제?':'삭제'}</button>`:''}</span>`:''}</div><div class="vs"><span class="lb" style="margin:0 4px 0 0">시나리오</span>${c.vers.map((v,i)=>`<button class="chip ${i===V.v?'on':''}" data-a="sv" data-i="${i}">${esc(v.sc)||'시나리오 '+(i+1)}</button>`).join('')}${V.e?'<button class="chip" data-a="av">＋ 시나리오</button>':''}</div><div class="det"><div><div class="stage">${pic(x,x?x.l:c.name)}${c.sd?`<img class="sd" data-a="big" title="크게 보기" src="${c.sd}" alt="SD">`:''}</div><div class="ex">`;
 if(!V.e)h+=c.exprs.map((e,i)=>`<button class="xb ${i===V.x?'on':''}" data-a="ex" data-i="${i}"><div class="t">${pic(e,e.l)}</div><span>${esc(e.l)}</span></button>`).join('');
 else{h+=c.exprs.map((e,i)=>`<div class="xe"><div class="t">${pic(e,e.l)}</div><input type="text" data-f="exl" data-i="${i}" value="${esc(e.l)}" placeholder="표정 이름"><label>이미지<input type="file" accept="image/*" data-f="img" data-i="${i}"></label><input type="text" data-f="path" data-i="${i}" value="${e.img&&e.img.startsWith('data:')?'':esc(e.img)}" placeholder="또는 경로"><button data-a="rx" data-i="${i}" style="padding:1px 8px;font-size:12px">삭제</button></div>`).join('')+`<div class="xe"><button data-a="ax">＋ 표정</button><br><label for="fm" style="margin-top:8px">이미지 여러 장 한번에</label><input type="file" id="fm" accept="image/*" multiple data-f="multi"></div>`}
 h+=`</div></div><div>`;
-if(V.e)h+=`<div class="lb">SD 토큰 (APNG·GIF 가능)</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${c.sd?`<img class="sdp" src="${c.sd}" alt="SD">`:''}<label class="bt">파일 선택<input type="file" accept="image/*" data-f="sd" hidden></label><input type="text" class="f" data-f="sdp" value="${c.sd&&c.sd.startsWith('data:')?'':esc(c.sd||'')}" placeholder="또는 경로" style="flex:1;min-width:120px;width:auto">${c.sd?'<button data-a="rsd">삭제</button>':''}</div><div class="lb">캐릭터 이름 *</div><input class="f" data-f="name" value="${esc(c.name)}"><div class="lb">나이 *</div><input class="f" data-f="age" value="${esc(c.age)}" placeholder="예: 17"><div class="lb">성별</div><input class="f" data-f="gender" list="gl" value="${esc(c.gender)}" placeholder="예: 여성"><datalist id="gl"><option value="남성"><option value="여성"><option value="불명"></datalist>${rule().extra.map(l=>`<div class="lb">${esc(l)}</div><input class="f" data-f="x" data-k="${esc(l)}" value="${esc(c.x[l])}">`).join('')}<div class="lb">캐릭터 한마디</div><input class="f" data-f="quote" value="${esc(c.quote)}"><div class="lb">시나리오 (여러 개면 쉼표로 구분)</div><input class="f" data-f="scenario" value="${esc(c.scenario)}"><div class="lb">메모</div><textarea class="f" data-f="memo">${esc(c.memo)}</textarea>`;
-else h+=`<h2>${esc(c.name)||'이름 없음'} <small style="color:var(--mu);font-size:15px;font-weight:400">${[ag(c.age),esc(c.gender)].filter(Boolean).join(' · ')}</small></h2>${rule().extra.map(l=>c.x[l]?`<div><span class="lb" style="margin:0">${esc(l)}</span> <b>${esc(c.x[l])}</b></div>`:'').join('')}${c.quote?`<blockquote class="q">${esc(c.quote)}</blockquote>`:''}<div class="lb">시나리오</div><div>${chips(c.scenario)}</div>${c.memo?`<div class="lb">메모</div><div class="memo">${esc(c.memo)}</div>`:''}`;
+if(V.e)h+=`<div class="lb">SD 토큰 (선택한 시나리오 · APNG·GIF 가능)</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${c.sd?`<img class="sdp" src="${c.sd}" alt="SD">`:''}<label class="bt">파일 선택<input type="file" accept="image/*" data-f="sd" hidden></label><input type="text" class="f" data-f="sdp" value="${c.sd&&c.sd.startsWith('data:')?'':esc(c.sd||'')}" placeholder="또는 경로" style="flex:1;min-width:120px;width:auto">${c.sd?'<button data-a="rsd">삭제</button>':''}</div><div class="lb">캐릭터 이름 *</div><input class="f" data-f="name" value="${esc(c.name)}"><div class="lb">나이 *</div><input class="f" data-f="age" value="${esc(c.age)}" placeholder="예: 17"><div class="lb">성별</div><input class="f" data-f="gender" list="gl" value="${esc(c.gender)}" placeholder="예: 여성"><datalist id="gl"><option value="남성"><option value="여성"><option value="불명"></datalist>${rule().extra.map(l=>`<div class="lb">${esc(l)}</div><input class="f" data-f="x" data-k="${esc(l)}" value="${esc(c.x[l])}">`).join('')}<div class="lb">캐릭터 한마디</div><input class="f" data-f="quote" value="${esc(c.quote)}"><div class="lb">선택한 시나리오 이름</div><input class="f" data-f="scenario" value="${esc(c.scenario)}">${c.vers.length>1?`<button class="dng" data-a="dv" style="margin-top:8px">${V.dd?'정말 삭제?':'이 시나리오 삭제'}</button>`:''}<div class="lb">메모</div><textarea class="f" data-f="memo">${esc(c.memo)}</textarea>`;
+else h+=`<h2>${esc(c.name)||'이름 없음'} <small style="color:var(--mu);font-size:15px;font-weight:400">${[ag(c.age),esc(c.gender)].filter(Boolean).join(' · ')}</small></h2>${rule().extra.map(l=>c.x[l]?`<div><span class="lb" style="margin:0">${esc(l)}</span> <b>${esc(c.x[l])}</b></div>`:'').join('')}${c.quote?`<blockquote class="q">${esc(c.quote)}</blockquote>`:''}${c.memo?`<div class="lb">메모</div><div class="memo">${esc(c.memo)}</div>`:''}`;
 h+=`</div></div>`}
-$('#app').innerHTML=h+`</main>`}
+$('#app').innerHTML=h+`</main>`+(V.big&&c&&c.sd?`<div class="lb2" data-a="close"><img src="${c.sd}" alt="SD"></div>`:'')}
 function exportJ(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='characters.json';a.click()}
 function shrink(f){return new Promise(ok=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/webp',.85))};i.src=r.result};r.readAsDataURL(f)})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=+b.dataset.i,c=V.c&&cur();
 if(c&&(a==='back'||a==='tab'||(a==='edit'&&V.e))&&!(c.name.trim()&&String(c.age).trim())){toast('이름과 나이는 필수예요.');return}
-if(!ED&&['ar','okr','new','edit','ax','rx','del','rsd','exp','delr'].includes(a))return;
-if(a!=='delr')V.dr=false;
+if(!ED&&['ar','okr','new','edit','ax','rx','del','rsd','exp','delr','av','dv'].includes(a))return;
+if(a!=='delr')V.dr=false;if(a!=='dv')V.dd=false;
 if(a==='exp'){exportJ();return}
 if(a==='delr'){if(S.rules.length<2){toast('룰은 최소 하나 필요해요. 새 룰을 먼저 추가해 주세요.')}else if(!V.dr){V.dr=true}else{S.rules.splice(V.r,1);V.r=0;V.c=null;V.dr=false;save()}}
 else if(a==='tab'){V.r=i;V.c=null;V.e=false}
 else if(a==='ar'){V.ar=true}
 else if(a==='okr'){const n=$('#nr').value.trim();if(n){S.rules.push({id:uid(),name:n,extra:$('#ne').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean),chars:[]});V.r=S.rules.length-1;V.c=null}V.ar=false;save()}
-else if(a==='new'){const k={id:uid(),name:'',age:'',gender:'',quote:'',x:{},scenario:'',memo:'',exprs:[{l:'기본',img:''}]};rule().chars.push(k);V.c=k.id;V.x=0;V.e=true;save()}
+else if(a==='new'){const k={id:uid(),name:'',age:'',gender:'',quote:'',x:{},memo:'',vers:[{sc:'',sd:'',exprs:[{l:'기본',img:''}]}]};bind(k);rule().chars.push(k);V.v=0;V.c=k.id;V.x=0;V.e=true;save()}
 else if(a==='open'){V.c=b.dataset.id;V.x=0;V.e=false}
 else if(a==='back'){V.c=null;V.e=false;V.dl=false}
 else if(a==='edit'){V.e=!V.e;V.dl=false}
 else if(a==='ex'){V.x=i}
+else if(a==='sv'){V.v=i;V.x=0}
+else if(a==='big'){V.big=true}
+else if(a==='close'){V.big=false}
+else if(a==='av'){c.vers.push({sc:'',sd:'',exprs:[{l:'기본',img:''}]});V.v=c.vers.length-1;V.x=0;save()}
+else if(a==='dv'){if(!V.dd)V.dd=true;else{c.vers.splice(V.v,1);V.v=0;V.x=0;V.dd=false;save()}}
 else if(a==='ax'){c.exprs.push({l:'새 표정',img:''});save()}
 else if(a==='rsd'){c.sd='';save()}
 else if(a==='rx'){c.exprs.splice(i,1);V.x=0;save()}
